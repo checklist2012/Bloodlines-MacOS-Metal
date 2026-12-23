@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [ipad-port]
+concurrency:
+  group: ipad-probe-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
