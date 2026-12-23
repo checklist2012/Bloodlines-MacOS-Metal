@@ -20,7 +20,7 @@ static _Atomic int active=1, captured=0;
 static uint32_t hwnd, mouse_flags;
 static unsigned char held[128], buttons[3];
 static pthread_t game_thread;
-static int ready;
+static _Atomic int ready;
 enum { KEY, BUTTON, MOTION, POSITION, FOCUS };
 struct event { int type,a,b; };
 #define CAP 512

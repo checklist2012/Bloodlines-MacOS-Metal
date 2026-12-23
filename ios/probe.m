@@ -2,6 +2,7 @@
 #import <Metal/Metal.h>
 #include "bl_vm.h"
 #include <unistd.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The isolated probe intentionally relies on the system crash reporter instead of

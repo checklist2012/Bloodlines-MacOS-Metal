@@ -7,6 +7,17 @@
 #include "bl_platform_keys.h"
 
 int bl_boot_main(int argc,char **argv);
+static void *game_worker(void *arg) {
+    @autoreleasepool {
+        NSDictionary *session=(__bridge_transfer NSDictionary*)arg;
+        NSString *root=session[@"root"];
+        void (^completion)(int)=session[@"completion"];
+        char *argv[]={"Bloodlines",(char*)root.fileSystemRepresentation,NULL};
+        int rc=bl_boot_main(2,argv);
+        dispatch_async(dispatch_get_main_queue(),^{completion(rc);});
+    }
+    return NULL;
+}
 @interface BLControls : UIView @end
 
 @interface BLGameView : UIView
@@ -66,6 +77,8 @@ int bl_boot_main(int argc,char **argv);
     _status=[UILabel new]; _status.textColor=UIColor.whiteColor; _status.numberOfLines=0; _status.textAlignment=NSTextAlignmentCenter;
     _status.translatesAutoresizingMaskIntoConstraints=NO;[self.view addSubview:_status];
     _start=[UIButton buttonWithType:UIButtonTypeSystem];
+    NSString *docs=NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject;
+    [[NSFileManager defaultManager] createDirectoryAtPath:[docs stringByAppendingPathComponent:@"Game"] withIntermediateDirectories:YES attributes:nil error:nil];
     _status.text=@"Local runtime build\nCopy your own supported game directory to Files → On My iPad → Bloodlines → Game, then press Start. The app expects the Vampire/ directory inside Game.";
     [_start setTitle:@"Start" forState:UIControlStateNormal];
     [_start addTarget:self action:@selector(start) forControlEvents:UIControlEventTouchUpInside];
@@ -92,7 +105,8 @@ int bl_boot_main(int argc,char **argv);
     uint32_t w,h;bl_ios_guest_size(&w,&h);
     CGRect bounds=self.view.bounds;
     CGFloat k=MIN(bounds.size.width/MAX(w,1),bounds.size.height/MAX(h,1));
-    _game.frame=CGRectMake((bounds.size.width-w*k)/2,(bounds.size.height-h*k)/2,w*k,h*k);
+    CGRect gameRect=CGRectMake((bounds.size.width-w*k)/2,(bounds.size.height-h*k)/2,w*k,h*k);
+    if(!CGRectEqualToRect(_game.frame,gameRect)) _game.frame=gameRect;
     _controls.frame=bounds;
     NSArray *positions=@[@[@0,@1],@[@1,@0],@[@1,@1],@[@2,@1],@[@0,@0],@[@1,@0],@[@2,@0],@[@0,@1],@[@1,@1],@[@2,@1],@[@0,@2],@[@1,@2],@[@2,@2]];
     CGFloat size=48, gap=6, pad=22;
@@ -131,16 +145,15 @@ int bl_boot_main(int argc,char **argv);
     setenv("BL_FPS_MAX","60",1);setenv("BL_UPSCALER","none",1);setenv("BL_UPSCALER_QUALITY","native",1);
     const char *off[]={"BL_FRAMEGEN","BL_HDR","BL_DEEP_COLOR","BL_AO","BL_SSR","BL_GI","BL_SSIL","BL_SSS","BL_FOG","BL_SHADOWS","BL_UPSCALE","BL_REMODEL","BL_ROUND","BL_SKIN_DETAIL","BL_REBAKE","BL_FULL_TEXTURES","BL_DOF","BL_MBLUR","BL_WET","BL_MIST","BL_GLARE","BL_EXPOSURE","BL_BLOOM","BL_SHARPEN","BL_COMPASS"};
     for(unsigned i=0;i<sizeof off/sizeof off[0];i++)setenv(off[i],"0",1);
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
-        @autoreleasepool {
-            char *argv[]={"Bloodlines",(char*)root.fileSystemRepresentation,NULL};
-            int rc=bl_boot_main(2,argv);
-            dispatch_async(dispatch_get_main_queue(),^{
-                self->_game.hidden=YES;self->_controls.hidden=YES;
-                [self->_layoutTimer invalidate];self->_status.hidden=NO;self->_status.text=[NSString stringWithFormat:@"Runtime finished (%d). Relaunch the app to restart.",rc];
-            });
-        }
-    });
+    void (^completion)(int)=^(int rc){
+        self->_game.hidden=YES;self->_controls.hidden=YES;
+        [self->_layoutTimer invalidate];self->_status.hidden=NO;self->_status.text=[NSString stringWithFormat:@"Runtime finished (%d). Relaunch the app to restart.",rc];
+    };
+    void *session=(__bridge_retained void*)@{@"root":root,@"completion":[completion copy]};
+    pthread_attr_t attr;pthread_attr_init(&attr);pthread_attr_setstacksize(&attr,8u<<20);
+    pthread_attr_setdetachstate(&attr,PTHREAD_CREATE_DETACHED);
+    pthread_t thread;int err=pthread_create(&thread,&attr,game_worker,session);pthread_attr_destroy(&attr);
+    if(err){CFBridgingRelease(session);completion(err);}
 }
 @end
 
