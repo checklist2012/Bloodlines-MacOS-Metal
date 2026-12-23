@@ -1,0 +1,15 @@
+;; Original synthetic arithmetic fixture; no game code.
+include llasm.llinc
+include asm-calls.llinc
+proc bl_probe_add global c_bl_probe_add
+        add tmp0, esp, 4
+        load eax, tmp0, 4
+        add eax, eax, 7
+        Call_Asm_Return 0
+endp
+proc bl_probe_std global c_bl_probe_std
+        add tmp0, esp, 4
+        load eax, tmp0, 4
+        add eax, eax, 7
+        Call_Asm_Return 1
+endp

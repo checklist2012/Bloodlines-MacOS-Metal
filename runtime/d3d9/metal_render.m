@@ -140,6 +140,10 @@
 //   BL_UPSCALE=0            the game's own colour textures: no upscales (characters, build/hires)
 //   BL_REMODEL=0            the game's own prop models: no remodels (build/remodels)
 #import <CoreGraphics/CoreGraphics.h>
+#include <TargetConditionals.h>
+#if TARGET_OS_IOS
+#include "bl_ios.h"
+#endif
 #import <ImageIO/ImageIO.h>
 #import <Metal/Metal.h>
 #import <MetalFX/MetalFX.h>
@@ -2428,7 +2432,9 @@ static void layer_format(void)
     CGColorSpaceRef cs = CGColorSpaceCreateWithName(env_hdr ? kCGColorSpaceExtendedLinearSRGB : kCGColorSpaceSRGB);
     layer.pixelFormat = env_hdr ? MTLPixelFormatRGBA16Float : deep_color ? MTLPixelFormatBGR10A2Unorm : MTLPixelFormatBGRA8Unorm;
     layer.colorspace = cs;
+#if !TARGET_OS_IOS
     layer.wantsExtendedDynamicRangeContent = env_hdr != 0;
+#endif
     CGColorSpaceRelease(cs);
 }
 
@@ -11560,6 +11566,9 @@ static void *shown_thread(void *arg)
             if (i) mach_wait_until(first + shown_ticks(j.interval / 2));
             @autoreleasepool {
                 id<MTLTexture> t = shown_tex[j.slot][i];
+#if TARGET_OS_IOS
+                if (!bl_ios_active()) continue;
+#endif
                 id<CAMetalDrawable> d = [layer nextDrawable];
                 if (!i) first = mach_absolute_time();
                 if (!d || d.texture.width != t.width || d.texture.height != t.height ||

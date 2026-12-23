@@ -20,7 +20,7 @@
 // In menus (cursor shown): either stick moves the cursor, A clicks, B is Escape, the
 // d-pad gives the arrow keys and Menu is Escape.
 // BL_PAD_LOOK sets the look speed in mouse counts a second at full tilt (default 1400).
-#import <Carbon/Carbon.h>  // kVK_* key codes
+#include "bl_platform_keys.h"
 #import <Foundation/Foundation.h>
 #import <GameController/GameController.h>
 

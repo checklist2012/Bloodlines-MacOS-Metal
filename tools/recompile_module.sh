@@ -9,13 +9,13 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 . "$HERE/tools/build_lock.sh"  # one build at a time in build/
 SRC="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"  # absolute: the script changes directory
 NAME="$2"
-OUT="$HERE/build/$NAME"
+. "$HERE/tools/target_config.sh"
+OUT="$BL_BUILD/$NAME"
 LLVM="${LLVM:-/opt/homebrew/opt/llvm/bin}"  # set LLVM to use another LLVM install
 if [ ! -x "$LLVM/opt" ]; then
     echo "error: no LLVM opt at $LLVM/opt (install Homebrew llvm, or set LLVM to its bin folder)" >&2
     exit 1
 fi
-ARM64_DL='e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32'
 
 # Only the pinned game files are supported (native/modules/hashes.txt).
 SUM="$(shasum -a 256 "$SRC" | cut -d' ' -f1)"
@@ -65,7 +65,7 @@ python3 -I "$HERE/tools/gen_extern.py" . "$NAME.llasm" "$NAME" "$NAME.pe"
 
 echo "PROGRESS 50 llasm $NAME"
 "$HERE/build/tools/llasm" -m64 -ptrofs -O -I . -I "$HERE/third_party/SR/SR/llasm-support" \
-    -I "$HERE/runtime/llasm" "$NAME.llasm" -o "$NAME.ll" 2>&1 | grep -v '^Replacing datasegment' || true
+    -I "$HERE/runtime/llasm" "$NAME.llasm" -o "$NAME.ll" > llasm.log 2>&1 || { cat llasm.log >&2; exit 1; }
 test -s "$NAME.ll"
 fi
 
@@ -84,15 +84,15 @@ sed 's/^define private fastcc void @loc_/define internal fastcc void @loc_/' "$N
 # apple-m1 and the translated procs carry no target, so the inliner refuses ("conflicting
 # target features"). Matching the targets did inline them (2026-10-26), with no measurable
 # gain on the Santa Monica hub: see PORTING_LOG.
-INLINE="$HERE/build/runtime/sr_inline.bc"
+INLINE="$BL_BUILD/runtime/sr_inline.bc"
 [ -z "$SR_INLINE" ] || test -s "$INLINE"
 export LLVM ARM64_DL INLINE SR_INLINE
 ls "$NAME".part* | xargs -P "$JOBS" -I{} sh -c 'if [ -z "$SR_INLINE" ]; then cp "$1" "$1.linked.bc"; else
     "$LLVM/llvm-link" --only-needed --internalize "$1" "$INLINE" -o "$1.linked.bc"; fi &&
-    "$LLVM/opt" -O2 -mtriple=arm64-apple-macos26 --data-layout="$ARM64_DL" "$1.linked.bc" -o "$1.bc" &&
-    "$LLVM/llc" -O2 -mtriple=arm64-apple-macos26 -filetype=obj "$1.bc" -o "$1.o"' sh {}
-ld -r -arch arm64 -o "$NAME.o" "$NAME".part*.o
+    "$LLVM/opt" -O2 -mtriple="$BL_TRIPLE" --data-layout="$ARM64_DL" "$1.linked.bc" -o "$1.bc" &&
+    "$LLVM/llc" -O2 -mtriple="$BL_TRIPLE" -filetype=obj "$1.bc" -o "$1.o"' sh {}
+xcrun --sdk "$BL_SDK" ld -r -arch arm64 -platform_version "$BL_LD_PLATFORM" "$BL_MIN" "$BL_SDK_VERSION" -o "$NAME.o" "$NAME".part*.o
 rm -f "$NAME".part*
-clang -std=c2x -O2 -arch arm64 -mmacosx-version-min=26.0 -Wall -I../../runtime -I../../third_party/SR/SR/llasm-support \
+bl_cc -std=c2x -O2 -Wall -I"$HERE/runtime" -I"$HERE/third_party/SR/SR/llasm-support" \
     -DPTROFS_64BIT=1 -c "${NAME}_exports.c" -o "${NAME}_exports.o"
 echo "PROGRESS 100 $OUT/$NAME.o"

@@ -12,13 +12,14 @@ if [ -z "$1" ]; then
 fi
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 . "$HERE/tools/build_lock.sh"  # one build at a time in build/
+. "$HERE/tools/target_config.sh"
 GAME="$(cd "$1" && pwd)"
 shift
 MODULES="$*"
 [ -n "$MODULES" ] || MODULES="$(grep -v '^#' "$HERE/modules/modules.txt")"
 # One log per module, build/logs/<module>.log, overwritten by the next build of that
 # module. Safe because the build lock lets only one build run at a time.
-mkdir -p "$HERE/build/logs"
+mkdir -p "$BL_BUILD/logs"
 for m in $MODULES; do
     # A module may have several pinned versions; take the first one listed that is present.
     found=""
@@ -34,11 +35,11 @@ for m in $MODULES; do
     done
     if [ -z "$src" ]; then echo "$m: no DLL with the pinned hash under $GAME"; exit 1; fi
     start=$(date +%s)
-    if sh "$HERE/tools/recompile_module.sh" "$src" "$m" > "$HERE/build/logs/$m.log" 2>&1; then
+    if sh "$HERE/tools/recompile_module.sh" "$src" "$m" > "$BL_BUILD/logs/$m.log" 2>&1; then
         echo "$m: ok, $(( $(date +%s) - start )) s"
     else
         echo "$m: FAILED after $(( $(date +%s) - start )) s (build/logs/$m.log)"
-        grep -v xcrun "$HERE/build/logs/$m.log" | tail -5
+        grep -v xcrun "$BL_BUILD/logs/$m.log" | tail -5
         exit 1
     fi
 done

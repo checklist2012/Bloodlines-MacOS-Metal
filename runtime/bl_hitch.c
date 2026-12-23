@@ -1,3 +1,7 @@
+#include <TargetConditionals.h>
+#if TARGET_OS_IOS
+void bl_hitch_frame(unsigned long frame) { (void)frame; }
+#else
 // BL_HITCH_STACKS=ms: when a frame of the game's thread runs longer than ms, its call stack
 // is sampled every 2 ms until the frame ends, and the samples are printed, alike ones
 // together (for the hitches BL_HITCH reports that are not shaders or textures). The thread
@@ -126,3 +130,5 @@ void bl_hitch_frame(unsigned long frame)
     frame_start = now_ns();
     frame_no = frame + 1;
 }
+
+#endif

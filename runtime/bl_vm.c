@@ -10,6 +10,7 @@
 #include <pthread.h>
 #include <setjmp.h>
 #include <sys/mman.h>
+#include <TargetConditionals.h>
 
 #define PTROFS_64BIT 1
 #include "llasm_cpu.h"
@@ -79,9 +80,14 @@ void bl_vm_init(void)
     // mmap treats the address as a hint, so check the result rather than MAP_FIXED
     // over unknown mappings.
     uint64_t total = 0;
-    uint64_t hint = (bl_ptrofs + LOW_GUARD + (64u << 20) - 1) & ~(uint64_t)((64u << 20) - 1);
-    for (; hint < bl_ptrofs + WINDOW_SIZE && narenas < MAX_ARENAS; hint += 64u << 20) {
-        for (uint64_t size = 2 * GiB; size >= (64u << 20); size /= 2) {
+#if TARGET_OS_IOS
+    const uint64_t min_range = 8u << 20;
+#else
+    const uint64_t min_range = 64u << 20;
+#endif
+    uint64_t hint = (bl_ptrofs + LOW_GUARD + min_range - 1) & ~(min_range - 1);
+    for (; hint < bl_ptrofs + WINDOW_SIZE && narenas < MAX_ARENAS; hint += min_range) {
+        for (uint64_t size = 2 * GiB; size >= min_range; size /= 2) {
             if (hint + size > bl_ptrofs + WINDOW_SIZE) continue;
             void *p = mmap((void *)hint, size, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0);
             if (p == MAP_FAILED) continue;
@@ -92,7 +98,7 @@ void bl_vm_init(void)
             arenas[narenas].base = p;
             arenas[narenas++].end = (uint8_t *)p + size;
             total += size;
-            hint += size - (64u << 20);
+            hint += size - min_range;
             break;
         }
     }

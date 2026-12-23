@@ -19,7 +19,7 @@
 
 uint32_t bl_k32_GetModuleHandleA_c(uint32_t name);
 
-int main(int argc, char **argv)
+int bl_boot_main(int argc, char **argv)
 {
     if (argc < 2) {
         fprintf(stderr, "usage: %s <game dir> [command line]\n", argv[0]);
@@ -51,3 +51,7 @@ int main(int argc, char **argv)
     printf("boot: LauncherMain returned %u\n", ret);
     return (int)ret;
 }
+
+#ifndef BL_IOS_APP
+int main(int argc,char **argv) { return bl_boot_main(argc,argv); }
+#endif

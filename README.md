@@ -178,3 +178,9 @@ layout is at the top of `runtime/bl_gamecontroller.m`.
 Vampire: The Masquerade – Bloodlines is © Activision; World of Darkness is © Paradox
 Interactive. This project is not affiliated with either and distributes none of
 their code or data.
+
+## Experimental iPadOS branch
+
+See [ios/README.md](ios/README.md) for the separate device-target build, preliminary
+VM/LLasm probe, local IPA packaging and current verification limits. The default
+macOS build is unchanged in intent; iPadOS support is not yet device-validated.

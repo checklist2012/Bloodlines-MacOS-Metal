@@ -8,6 +8,10 @@
 // to the default output device through an AudioUnit; otherwise a thread runs the mixer
 // at the same rate into nothing, so play cursors still advance in headless runs.
 #include <AudioToolbox/AudioToolbox.h>
+#include <TargetConditionals.h>
+#if TARGET_OS_IOS
+#include "bl_ios.h"
+#endif
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -157,7 +161,12 @@ static void start_output(void)
     started = 1;
     // Audio plays in a window by default; BL_AUDIO=0 mutes it there, BL_AUDIO=1 enables it headless.
     if (getenv("BL_AUDIO") ? atoi(getenv("BL_AUDIO")) != 0 : getenv("BL_WINDOW") != NULL) {
+        #if TARGET_OS_IOS
+        bl_ios_audio_session_start();
+        AudioComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_RemoteIO,
+#else
         AudioComponentDescription d = {kAudioUnitType_Output, kAudioUnitSubType_DefaultOutput,
+#endif
                                        kAudioUnitManufacturer_Apple, 0, 0};
         AudioComponent c = AudioComponentFindNext(NULL, &d);
         AudioUnit unit;

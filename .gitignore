@@ -34,3 +34,12 @@ __pycache__/
 
 # FSR 4 (FSR4Metal): GPL code and AMD's model, built into the game locally only.
 third_party/fsr4metal/
+
+# Local iOS build products and signing material.
+*.ipa
+*.app/
+*.dSYM/
+*.mobileprovision
+*.p12
+*.p8
+*.entitlements
