@@ -2,6 +2,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 #include <stdatomic.h>
 #include <pthread.h>
+#include <time.h>
 #include "bl_ios.h"
 #include "bl_cocoa.h"
 #include "bl_input.h"
@@ -21,6 +22,7 @@ static uint32_t hwnd, mouse_flags;
 static unsigned char held[128], buttons[3];
 static pthread_t game_thread;
 static _Atomic int ready;
+static uint64_t last_pump_ns;
 enum { KEY, BUTTON, MOTION, POSITION, FOCUS };
 struct event { int type,a,b; };
 #define CAP 512
@@ -108,6 +110,7 @@ static void release_all(void) {
 }
 int bl_cocoa_pump(void) {
     if(!ready||!pthread_equal(game_thread,pthread_self())) return 0;
+    last_pump_ns=clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     @autoreleasepool {
         captured=active&&(bl_input_mouse_exclusive()||bl_window_cursor_hidden());
         struct event batch[CAP]; unsigned n=0; int lost;
@@ -137,5 +140,8 @@ int bl_cocoa_pump(void) {
         return n!=0;
     }
 }
-void bl_cocoa_pump_if_idle(void) { bl_cocoa_pump(); }
+void bl_cocoa_pump_if_idle(void) {
+    if(!ready||!pthread_equal(game_thread,pthread_self()))return;
+    if(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)-last_pump_ns>=100000000ull)bl_cocoa_pump();
+}
 void bl_cocoa_script_input(unsigned long frame,uint32_t window) { (void)frame;(void)window; bl_cocoa_pump(); }
