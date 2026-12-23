@@ -10,13 +10,13 @@ TARGET=ios; export TARGET
 . "$HERE/tools/target_config.sh"
 unset SR_INLINE
 if [ ! -x "$HERE/build/tools/llasm" ] || [ ! -x "$HERE/build/tools/SRW" ]; then sh "$HERE/tools/build_tools.sh"; fi
-# Use full translation unless user intentionally requests CODEGEN_ONLY locally.
-sh "$HERE/tools/rebuild_all.sh" "$GAME"
-sh "$HERE/tools/build_runtime.sh"
+# Explicitly reuse the existing device objects for runtime-only fixes.
+if [ "${REUSE_MODULES:-0}" != 1 ]; then
+    sh "$HERE/tools/rebuild_all.sh" "$GAME"
+fi
 OUT="$BL_BUILD/app"
 APP="$OUT/Bloodlines.app"
 mkdir -p "$OUT"
-rm -rf "$APP"; mkdir "$APP"
 ALIASES="$OUT/aliases.txt"
 : > "$ALIASES"
 set --
@@ -26,6 +26,8 @@ for module in $(grep -v '^#' "$HERE/modules/modules.txt"); do
     set -- "$@" "$base.o" "${base}_exports.o"
     if [ -f "${base}_aliases.txt" ]; then cat "${base}_aliases.txt" >> "$ALIASES"; fi
 done
+sh "$HERE/tools/build_runtime.sh"
+rm -rf "$APP"; mkdir "$APP"
 bl_cc -std=c2x -g -O2 -DBL_IOS_APP -I"$HERE/runtime" -I"$BL_BUILD/runtime" -c "$HERE/tests/boot.c" -o "$OUT/boot.o"
 bl_cc -g -O2 -fobjc-arc -I"$HERE/runtime" -c "$HERE/ios/main.m" -o "$OUT/main.o"
 bl_cc "$OUT/main.o" "$OUT/boot.o" "$@" \

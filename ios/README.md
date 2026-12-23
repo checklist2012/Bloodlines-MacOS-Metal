@@ -24,6 +24,13 @@ sh tools/build_ios.sh "/path/to/your/supported/GOG/Bloodlines"
 
 This re-runs pinned-hash translation for iOS, compiles the iOS runtime, links all translated module objects into the executable and produces `build/ios/app/Bloodlines.ipa`. It never uploads the inputs or output. The original game files must match modules/hashes.txt; this branch does not relax hashes. Host tools are shared, native objects are isolated in build/ios.
 
+For runtime-only changes, if every module was already translated for iOS from the
+same supported files and the same toolchain, reuse those objects:
+```sh
+REUSE_MODULES=1 sh tools/build_ios.sh "/path/to/your/supported/GOG/Bloodlines"
+```
+Do not use this option after changing module patches, DLL versions or the translator.
+
 The IPA is unsigned by default, not directly installable. Use your normal development signing or sideloading flow. The script can instead sign during packaging if you already have an installed signing identity, matching mobile provisioning profile and a file of entitlements authorized by that profile:
 ```sh
 SIGN_IDENTITY="Apple Development: YOUR NAME (TEAM)" \

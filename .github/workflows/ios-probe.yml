@@ -24,6 +24,10 @@ jobs:
           brew list --versions llvm || brew install llvm
           brew list --versions ldc || brew install ldc
           echo "LLVM=$(brew --prefix llvm)/bin" >> "$GITHUB_ENV"
+      - name: Test Windows path case handling
+        run: |
+          clang -Wall -Wextra -Werror -I runtime tests/path_case.c -o "$RUNNER_TEMP/path-case"
+          "$RUNNER_TEMP/path-case"
       - name: Build host tools
         run: sh tools/build_tools.sh
       - name: Build synthetic probe IPA

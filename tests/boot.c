@@ -13,6 +13,8 @@
 //
 // Headless: window, Direct3D, input and sound imports are stubs or traps here.
 #include <stdio.h>
+#include <string.h>
+#include "bl_path_case.h"
 #include <sys/stat.h>
 
 #include "bl_win32.h"
@@ -28,8 +30,9 @@ int bl_boot_main(int argc, char **argv)
     const char *cmdline = argc > 2 ? argv[2] : "-window";
     char up[4096];
     struct stat st;
-    snprintf(up, sizeof up, "%s/Unofficial_Patch", argv[1]);
-    if (argc <= 2 && stat(up, &st) == 0 && S_ISDIR(st.st_mode)) cmdline = "-game Unofficial_Patch -window";
+    int n = snprintf(up, sizeof up, "%s/Unofficial_Patch", argv[1]);
+    if (argc <= 2 && n >= 0 && (size_t)n < sizeof up &&
+        bl_resolve_path_case(up, strlen(argv[1])) && stat(up, &st) == 0 && S_ISDIR(st.st_mode)) cmdline = "-game Unofficial_Patch -window";
     setvbuf(stdout, NULL, _IONBF, 0);
     bl_vm_init();
     void *cpu = bl_cpu_new(1u << 20);

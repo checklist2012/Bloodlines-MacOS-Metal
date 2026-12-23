@@ -4,6 +4,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include "bl_ios.h"
+#include "bl_path_case.h"
 #include "bl_platform_keys.h"
 
 int bl_boot_main(int argc,char **argv);
@@ -123,8 +124,12 @@ static void *game_worker(void *arg) {
     if(_started)return;
     NSString *docs=NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES).firstObject;
     NSString *root=[docs stringByAppendingPathComponent:@"Game"];
-    BOOL isDir=NO;
-    if(![[NSFileManager defaultManager] fileExistsAtPath:[root stringByAppendingPathComponent:@"Vampire"] isDirectory:&isDir]||!isDir){
+    char vampire[4096];
+    int n=snprintf(vampire,sizeof vampire,"%s/Vampire",root.fileSystemRepresentation);
+    struct stat st;
+    if(n<0||(size_t)n>=sizeof vampire||
+       !bl_resolve_path_case(vampire,strlen(root.fileSystemRepresentation))||
+       stat(vampire,&st)||!S_ISDIR(st.st_mode)){
         _status.text=@"Game/Vampire not found. Copy game data into the Game folder in Files, then try again.";return;
     }
     NSString *data=[docs stringByAppendingPathComponent:@"Saves"];

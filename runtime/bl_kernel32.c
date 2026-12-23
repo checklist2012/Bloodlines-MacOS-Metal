@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "bl_bsp.h"
+#include "bl_path_case.h"
 #include "bl_cocoa.h"
 #include "bl_win32.h"
 
@@ -162,19 +163,18 @@ static char data_dir[1024];
 
 const char *bl_data_dir(void) { return data_dir; }
 
-static void make_data_dirs(const char *mod)
+// Create the writable overlay, reusing existing spellings for every component.
+static int make_data_dirs(const char *mod)
 {
-    static char last[256];
-    if (!strcasecmp(last, mod)) return;
-    snprintf(last, sizeof last, "%s", mod);
     char p[1300];
-    mkdir(data_dir, 0755);
-    snprintf(p, sizeof p, "%s/%s", data_dir, mod);
-    mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/%s/save", data_dir, mod);
-    mkdir(p, 0755);
-    snprintf(p, sizeof p, "%s/%s/cfg", data_dir, mod);
-    mkdir(p, 0755);
+    if (mkdir(data_dir, 0755) && errno != EEXIST) return 0;
+    static const char *const subdirs[] = {"", "/save", "/cfg"};
+    for (size_t i = 0; i < sizeof subdirs / sizeof subdirs[0]; i++) {
+        int n = snprintf(p, sizeof p, "%s/%s%s", data_dir, mod, subdirs[i]);
+        if (n < 0 || (size_t)n >= sizeof p || !bl_resolve_path_case(p, strlen(data_dir))) return 0;
+        if (mkdir(p, 0755) && errno != EEXIST) return 0;
+    }
+    return 1;
 }
 
 // `rest` is the path below the game folder, starting with a backslash.
@@ -193,13 +193,19 @@ static int data_path(const char *rest, char *host, size_t cap)
         return 0;
     char name[256];
     snprintf(name, sizeof name, "%.*s", (int)(sub - 1 - mod), mod);
-    make_data_dirs(name);
+    // Use the game directory's spelling when creating a new save overlay.
+    char game_mod[1300];
+    int mod_len = snprintf(game_mod, sizeof game_mod, "%s/%s", game_dir, name);
+    if (mod_len < 0 || (size_t)mod_len >= sizeof game_mod ||
+        !bl_resolve_path_case(game_mod, strlen(game_dir))) return -1;
+    snprintf(name, sizeof name, "%s", strrchr(game_mod, '/') + 1);
+    if (!make_data_dirs(name)) return -1;
     size_t n = tail ? (size_t)snprintf(host, cap, "%s/%s/save%s", data_dir, name, tail)
                     : (size_t)snprintf(host, cap, "%s/%s/cfg/config.cfg", data_dir, name);
-    if (n >= cap) return 0;
+    if (n >= cap) return -1;
     for (char *s = host + strlen(data_dir); *s; s++)
         if (*s == '\\') *s = '/';
-    return 1;
+    return bl_resolve_path_case(host, strlen(data_dir)) ? 1 : -1;
 }
 
 static void migrate_data(void)
@@ -222,8 +228,9 @@ static void migrate_data(void)
         static const char *const items[2] = {"save", "cfg/config.cfg"};
         for (int i = 0; i < 2; i++) {
             snprintf(from, sizeof from, "%s/%s/%s", game_dir, e->d_name, items[i]);
-            if (stat(from, &st)) continue;
+            if (!bl_resolve_path_case(from, strlen(game_dir)) || stat(from, &st)) continue;
             snprintf(to, sizeof to, "%s/%s/%s", data_dir, e->d_name, items[i]);
+            if (!bl_resolve_path_case(to, strlen(data_dir))) continue;
             struct stat dst;
             int fresh = stat(to, &dst) != 0;
             if (i == 0 && !fresh && S_ISDIR(dst.st_mode)) {  // created empty by an earlier run?
@@ -235,7 +242,7 @@ static void migrate_data(void)
                 if (sd) closedir(sd);
             }
             if (!fresh) continue;
-            make_data_dirs(e->d_name);
+            if (!make_data_dirs(e->d_name) || !bl_resolve_path_case(to, strlen(data_dir))) continue;
             if (i == 0) rmdir(to);  // copyfile would copy into an existing folder, not onto it
             if (copyfile(from, to, NULL, COPYFILE_ALL | (i == 0 ? COPYFILE_RECURSIVE : 0)) == 0)
                 fprintf(stderr, "[files] copied %s/%s to %s\n", e->d_name, items[i], data_dir);
@@ -259,12 +266,13 @@ int bl_path_to_host(const char *win, char *host, size_t cap)
         snprintf(host, cap, "/dev/null");
         return 1;
     }
-    if (data_path(rest, host, cap)) return 1;
+    int redirected = data_path(rest, host, cap);
+    if (redirected) return redirected > 0;
     size_t n = (size_t)snprintf(host, cap, "%s%s", game_dir, rest);
     if (n >= cap) return 0;
     for (char *s = host + strlen(game_dir); *s; s++)
         if (*s == '\\') *s = '/';
-    return 1;
+    return bl_resolve_path_case(host, strlen(game_dir));
 }
 
 uint32_t bl_k32_GetCurrentDirectoryA_c(uint32_t len, uint32_t buf)
