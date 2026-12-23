@@ -33,13 +33,14 @@ static NSString *run(void) {
         direct==42&&indirect==42&&std==42&&metal4?@"PASS: preliminary probe":@"FAIL: probe",
         metal4?@"yes":@"no",bc?@"yes":@"no",getpagesize(),(unsigned long long)bl_ptrofs,direct,indirect,std];
 }
-@interface ProbeDelegate : UIResponder<UIApplicationDelegate>
+@interface ProbeSceneDelegate : UIResponder<UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @end
-@implementation ProbeDelegate
-- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
-    (void)application;(void)options;
-    self.window=[[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+@implementation ProbeSceneDelegate
+- (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)options {
+    (void)session;(void)options;
+    if(![scene isKindOfClass:UIWindowScene.class])return;
+    self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene*)scene];
     UIViewController *vc=[UIViewController new];vc.view.backgroundColor=UIColor.systemBackgroundColor;
     UILabel *label=[UILabel new];label.numberOfLines=0;label.textAlignment=NSTextAlignmentCenter;label.text=@"Testing native runtime…";
     label.translatesAutoresizingMaskIntoConstraints=NO;[vc.view addSubview:label];
@@ -48,7 +49,8 @@ static NSString *run(void) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
         NSString *result=run();NSLog(@"%@",result);dispatch_async(dispatch_get_main_queue(),^{label.text=result;});
     });
-    return YES;
 }
 @end
+@interface ProbeDelegate : UIResponder<UIApplicationDelegate> @end
+@implementation ProbeDelegate @end
 int main(int argc,char **argv) { @autoreleasepool { return UIApplicationMain(argc,argv,nil,NSStringFromClass(ProbeDelegate.class)); } }

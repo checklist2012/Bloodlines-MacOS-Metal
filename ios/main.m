@@ -161,17 +161,24 @@ static void *game_worker(void *arg) {
 - (UIView*)hitTest:(CGPoint)p withEvent:(UIEvent*)event { UIView *v=[super hitTest:p withEvent:event];return v==self?nil:v; }
 @end
 
-@interface BLAppDelegate : UIResponder <UIApplicationDelegate>
+@interface BLSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic,strong) UIWindow *window;
 @end
+@implementation BLSceneDelegate
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    (void)session;(void)options;
+    if(![scene isKindOfClass:UIWindowScene.class])return;
+    self.window=[[UIWindow alloc] initWithWindowScene:(UIWindowScene*)scene];
+    self.window.rootViewController=[BLController new];[self.window makeKeyAndVisible];
+}
+- (void)sceneWillResignActive:(UIScene*)scene { (void)scene;bl_ios_set_active(0); }
+- (void)sceneDidBecomeActive:(UIScene*)scene { (void)scene;bl_ios_set_active(1); }
+@end
+@interface BLAppDelegate : UIResponder <UIApplicationDelegate> @end
 @implementation BLAppDelegate
 - (BOOL)application:(UIApplication*)app didFinishLaunchingWithOptions:(NSDictionary*)options {
-    (void)options; app.idleTimerDisabled=YES;
-    self.window=[[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    self.window.rootViewController=[BLController new];[self.window makeKeyAndVisible];return YES;
+    (void)options; app.idleTimerDisabled=YES; return YES;
 }
-- (void)applicationWillResignActive:(UIApplication*)app { (void)app;bl_ios_set_active(0); }
-- (void)applicationDidBecomeActive:(UIApplication*)app { (void)app;bl_ios_set_active(1); }
 @end
 int main(int argc,char **argv) {
     @autoreleasepool { return UIApplicationMain(argc,argv,nil,NSStringFromClass(BLAppDelegate.class)); }

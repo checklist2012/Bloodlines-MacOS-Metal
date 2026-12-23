@@ -8,6 +8,7 @@
 
 #include <CoreText/CoreText.h>
 #include <mach-o/dyld.h>
+#include <TargetConditionals.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -80,7 +81,11 @@ static void register_fonts(void)
     char *slash = strrchr(exe, '/');
     if (slash) *slash = 0;  // build/tests
     for (int k = 0; k < 2; k++) {
+#if TARGET_OS_IOS
+        snprintf(path, sizeof path, "%s/assets/fonts/%s", exe, face_file[k]);
+#else
         snprintf(path, sizeof path, "%s/../../assets/fonts/%s", exe, face_file[k]);
+#endif
         CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, strlen(path), false);
         CFErrorRef err = NULL;
         if (!CTFontManagerRegisterFontsForURL(url, kCTFontManagerScopeProcess, &err)) {

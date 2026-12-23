@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ucontext.h>
+#include <mach/arm/thread_status.h>
 #include <unistd.h>
 
 #include "bl_vm.h"
@@ -43,7 +44,8 @@ static const char *sig_name(int sig)
 static void report(int sig, siginfo_t *info, void *vctx)
 {
     ucontext_t *ctx = vctx;
-    uint64_t pc = ctx->uc_mcontext->__ss.__pc, lr = ctx->uc_mcontext->__ss.__lr;
+    uint64_t pc = arm_thread_state64_get_pc(ctx->uc_mcontext->__ss);
+    uint64_t lr = arm_thread_state64_get_lr(ctx->uc_mcontext->__ss);
     uint64_t addr = (uint64_t)info->si_addr;
     // The first line goes out with write() alone, so it still shows when the fault
     // is inside malloc or stdio and the rest of the report hangs or faults again.
